@@ -14,6 +14,9 @@ impl Io {
     pub fn set_out(&mut self, value: u8){
         self.out = value;
     }
+    pub fn get_out(&self) -> u8 {
+        self.out
+    }
 }
 impl std::fmt::Debug for Io {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {

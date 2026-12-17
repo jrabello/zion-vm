@@ -7,6 +7,13 @@ zion-vm is a virtual machine created using rust language for the zion computer a
 
 -----------------
 
+## running
+```
+cargo run                     # runs ./program.bin (not tracked: create your own)
+cargo run -- path/to/prog.bin # runs another program
+cargo test
+```
+
 ## zion instruction set
 #### STP (0x00) (size 1)
 stops program execution, prints machine state and terminates

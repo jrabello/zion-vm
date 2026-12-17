@@ -9,6 +9,20 @@ impl Flags {
     pub fn new() -> Flags {
         Flags { zero: 0, carry: 0 }
     }
+
+    pub fn zero(&self) -> bool {
+        self.zero != 0
+    }
+
+    pub fn carry(&self) -> bool {
+        self.carry != 0
+    }
+
+    /// updates flags from the result of an arithmetic operation
+    pub fn set_from_result(&mut self, result: u8, carry: bool) {
+        self.zero = (result == 0) as u8;
+        self.carry = carry as u8;
+    }
 }
 
 impl std::fmt::Debug for Flags {

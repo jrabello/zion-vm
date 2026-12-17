@@ -25,7 +25,8 @@ impl Registers {
     }
 
     pub fn ip_update(&mut self, value: u8) {
-        self.ip += value;
+        // ip wraps around the 256-byte code memory instead of overflowing
+        self.ip = self.ip.wrapping_add(value);
     }
 
     pub fn ip(&self) -> u8 {
