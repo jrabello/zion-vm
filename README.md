@@ -8,8 +8,6 @@ It is a learning project: small enough to read in one sitting, and a good way to
 CPU fetches, decodes and executes instructions.
 
 > **Status:** 5 of the 26 planned instructions work (`STP`, `MOV`, `ADD`, `IN`, `OUT`).
-> There are no jumps yet, so programs run straight through from top to bottom.
-> See [What doesn't work yet](#what-doesnt-work-yet).
 
 -----------------
 
@@ -56,8 +54,6 @@ Run the tests:
 ```bash
 cargo test
 ```
-
-`program.bin` is in `.gitignore`, so it is never committed: each person makes their own.
 
 ## How the machine works
 
