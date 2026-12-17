@@ -1,13 +1,11 @@
 pub use self::cpu::Cpu;
-use self::instruction::Instruction;
-use self::registers::Registers;
-use self::flags::Flags;
-use self::cache::Cache;
-use self::io::Io;
 
-mod cpu;
-mod io;
+pub mod instruction;
+pub mod status;
+
 mod cache;
+mod cpu;
+mod decode;
 mod flags;
+mod io;
 mod registers;
-mod instruction;
