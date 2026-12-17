@@ -1,0 +1,2 @@
+- Always address the user as "master" at the start of every reply, no exceptions.
+- **Code standards** — Read [`CODE_STANDARDS.md`](CODE_STANDARDS.md) in full exactly once at the start of each session. Follow it for every change throughout the session.
