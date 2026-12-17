@@ -1,4 +1,6 @@
-# zion-vm
+# Zion — An 8-bit virtual machine in Rust
+
+![Pixel art of Zion’s processor between separate code and data memory banks in a canyon at sunset](img/zion-vm.jpg)
 
 A small virtual machine, written in Rust, for **zion**: a made-up 8-bit computer. Give it a
 file of raw bytes (a machine-code program), and it runs the program and prints the machine's
