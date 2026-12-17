@@ -10,10 +10,12 @@ impl Flags {
         Flags { zero: 0, carry: 0 }
     }
 
+    #[cfg(test)]
     pub fn zero(&self) -> bool {
         self.zero != 0
     }
 
+    #[cfg(test)]
     pub fn carry(&self) -> bool {
         self.carry != 0
     }

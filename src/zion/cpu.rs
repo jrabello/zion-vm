@@ -142,23 +142,15 @@ impl Cpu {
             zion::instruction::Id::Add => {
                 match instr.get_type() {
                     zion::instruction::Type::R_R => {
-                        let reg1 = instr.get_op1();
-                        let reg1_value = self.registers.get_value(reg1);
                         let reg2_value = self.registers.get_value(instr.get_op2());
-                        self.add_to_register(reg1, reg1_value, reg2_value);
+                        self.add_to_register(instr.get_op1(), reg2_value);
                     }
                     zion::instruction::Type::R_IMM => {
-                        let reg = instr.get_op1();
-                        let imm = instr.get_op2();
-                        let value = self.registers.get_value(reg);
-                        self.add_to_register(reg, value, imm);
+                        self.add_to_register(instr.get_op1(), instr.get_op2());
                     }
                     zion::instruction::Type::R_MEM => {
-                        let reg = instr.get_op1();
-                        let reg_value = self.registers.get_value(reg);
-                        let mem_addr = instr.get_op2();
-                        let mem_addr_value = self.cache.get_data_at(mem_addr);
-                        self.add_to_register(reg, reg_value, mem_addr_value);
+                        let mem_value = self.cache.get_data_at(instr.get_op2());
+                        self.add_to_register(instr.get_op1(), mem_value);
                     }
                     _ => panic!("unknown Id::Add type!"),
                 }
@@ -169,9 +161,10 @@ impl Cpu {
         true
     }
 
-    /// stores a + b in reg, wrapping on overflow and updating the zero/carry flags
-    fn add_to_register(&mut self, reg: u8, a: u8, b: u8) {
-        let (result, carry) = a.overflowing_add(b);
+    /// adds addend to reg, wrapping on overflow and updating the zero/carry flags
+    fn add_to_register(&mut self, reg: u8, addend: u8) {
+        let augend = self.registers.get_value(reg);
+        let (result, carry) = augend.overflowing_add(addend);
         self.registers.set_value(reg, result);
         self.flags.set_from_result(result, carry);
     }
@@ -203,26 +196,28 @@ impl Default for Cpu {
 #[cfg(test)]
 mod tests {
     use super::Cpu;
+    use zion::instruction::{Id, Type};
 
     // opcodes
-    const STP: u8 = 0x00;
-    const ADD: u8 = 0x01;
-    const JMP: u8 = 0x07;
-    const MOV: u8 = 0x13;
-    const IN: u8 = 0x17;
-    const OUT: u8 = 0x18;
+    const STP: u8 = Id::Stp as u8;
+    const ADD: u8 = Id::Add as u8;
+    const JMP: u8 = Id::Jmp as u8;
+    const MOV: u8 = Id::Mov as u8;
+    const IN: u8 = Id::In as u8;
+    const OUT: u8 = Id::Out as u8;
 
     // operand types
-    const R: u8 = 0;
-    const MEM: u8 = 2;
-    const R_R: u8 = 3;
-    const R_IMM: u8 = 4;
-    const R_MEM: u8 = 5;
-    const MEM_R: u8 = 6;
+    const R: u8 = Type::R as u8;
+    const MEM: u8 = Type::MEM as u8;
+    const R_R: u8 = Type::R_R as u8;
+    const R_IMM: u8 = Type::R_IMM as u8;
+    const R_MEM: u8 = Type::R_MEM as u8;
+    const MEM_R: u8 = Type::MEM_R as u8;
 
-    // registers
+    // registers (index order in Registers)
     const A: u8 = 0;
     const B: u8 = 1;
+    const C: u8 = 2;
     const F: u8 = 5;
 
     fn run(program: &[u8]) -> Cpu {
@@ -368,21 +363,29 @@ mod tests {
 
     #[test]
     fn instruction_ip_wraps_at_end_of_memory() {
-        // a mov whose last bytes sit past 0xFF wraps around to address 0
-        let mut program = [0u8; 256];
-        program[0xFE] = MOV;
-        program[0xFF] = R_IMM;
-        program[0x00] = A;
-        program[0x01] = 0x42;
-        let mut cpu = Cpu::new();
-        cpu.cache.store_code(&program);
-        cpu.registers.ip_update(0xFE);
-        let byte = cpu.fetch(0);
-        assert_eq!(byte, MOV);
-        let instr = cpu.decode(byte);
-        assert!(cpu.execute(instr));
-        assert_eq!(cpu.registers.get_value(A), 0x42);
-        assert_eq!(cpu.registers.ip(), 2);
+        // There are no jumps yet, so the program walks straight to 0xFE:
+        //   0x00: add a, 0            (4 bytes)
+        //   0x04: 61 x mov c, 0x99    (244 bytes)
+        //   0xF8: 2 x out a           (6 bytes)
+        //   0xFE: mov ?, ?            operands wrap around to bytes 0x00 and 0x01
+        // The wrapped mov reads its register and immediate from the first instruction's
+        // bytes, so it is `mov b, R_IMM` (ADD == register b). ip then wraps to 0x02,
+        // where the byte 0x00 (register a, read as an opcode) is STP.
+        let mut program = Vec::new();
+        program.extend_from_slice(&[ADD, R_IMM, A, 0]);
+        for _ in 0..61 {
+            program.extend_from_slice(&[MOV, R_IMM, C, 0x99]);
+        }
+        for _ in 0..2 {
+            program.extend_from_slice(&[OUT, R, A]);
+        }
+        program.extend_from_slice(&[MOV, R_IMM]);
+        assert_eq!(program.len(), 256);
+
+        let cpu = run(&program);
+        assert_eq!(cpu.registers.get_value(C), 0x99);
+        assert_eq!(cpu.registers.get_value(B), R_IMM);
+        assert_eq!(cpu.registers.ip(), 3);
     }
 
     #[test]

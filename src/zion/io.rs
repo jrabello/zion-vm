@@ -14,6 +14,7 @@ impl Io {
     pub fn set_out(&mut self, value: u8){
         self.out = value;
     }
+    #[cfg(test)]
     pub fn get_out(&self) -> u8 {
         self.out
     }
