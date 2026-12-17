@@ -4,7 +4,7 @@ use std;
 use zion::cache::Cache;
 use zion::decode::decode;
 use zion::flags::Flags;
-use zion::instruction::{Instruction, Operand, Place, Reg};
+use zion::instruction::{Instruction, Operand, Reg};
 use zion::io::Io;
 use zion::registers::Registers;
 use zion::status::{LoadError, Status};
@@ -94,9 +94,14 @@ impl Cpu {
         let mut new_ip = next;
         match instruction {
             Instruction::Stp => self.status = Status::Halted,
-            Instruction::Mov(dst, src) => {
-                let value = self.read(src);
-                self.write(dst, value);
+            Instruction::Mov(dst, src) => self.registers[dst] = self.read(src),
+            Instruction::Load(dst, pointer) => {
+                self.registers[dst] = self.cache.data(self.registers[pointer]);
+            }
+            Instruction::Store(pointer, src) => {
+                let addr = self.registers[pointer];
+                let value = self.registers[src];
+                self.cache.set_data(addr, value);
             }
             Instruction::Add(dst, src) => {
                 let sum = u16::from(self.registers[dst]) + u16::from(self.read(src));
@@ -122,11 +127,8 @@ impl Cpu {
                     new_ip = u16::from(target);
                 }
             }
-            Instruction::In(dst) => {
-                let value = self.io.input;
-                self.write(dst, value);
-            }
-            Instruction::Out(src) => self.io.output = self.read_place(src),
+            Instruction::In(dst) => self.registers[dst] = self.io.input,
+            Instruction::Out(src) => self.io.output = self.registers[src],
         }
         self.registers.set_ip(new_ip);
     }
@@ -145,27 +147,8 @@ impl Cpu {
 
     fn read(&self, operand: Operand) -> u8 {
         match operand {
+            Operand::Reg(reg) => self.registers[reg],
             Operand::Imm(value) => value,
-            Operand::Place(place) => self.read_place(place),
-        }
-    }
-
-    fn read_place(&self, place: Place) -> u8 {
-        match place {
-            Place::Reg(reg) => self.registers[reg],
-            Place::Mem(addr) => self.cache.data(addr),
-            Place::Ind(pointer) => self.cache.data(self.registers[pointer]),
-        }
-    }
-
-    fn write(&mut self, place: Place, value: u8) {
-        match place {
-            Place::Reg(reg) => self.registers[reg] = value,
-            Place::Mem(addr) => self.cache.set_data(addr, value),
-            Place::Ind(pointer) => {
-                let addr = self.registers[pointer];
-                self.cache.set_data(addr, value);
-            }
         }
     }
 }

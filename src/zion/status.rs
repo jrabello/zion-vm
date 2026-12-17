@@ -17,8 +17,6 @@ pub enum Fault {
     CodeOutOfBounds,
     /// The opcode byte is not a zion instruction.
     IllegalOpcode(u8),
-    /// The type byte (second value) is not legal for the opcode (first value).
-    IllegalType(u8, u8),
     /// A register operand is above 5.
     IllegalRegister(u8),
 }
@@ -45,9 +43,6 @@ impl fmt::Display for Fault {
         match *self {
             Fault::CodeOutOfBounds => write!(f, "instruction runs past the end of code memory"),
             Fault::IllegalOpcode(op) => write!(f, "illegal opcode 0x{:02X}", op),
-            Fault::IllegalType(op, t) => {
-                write!(f, "illegal type 0x{:02X} for opcode 0x{:02X}", t, op)
-            }
             Fault::IllegalRegister(r) => write!(f, "illegal register 0x{:02X}", r),
         }
     }

@@ -5,6 +5,6 @@
 
 mod zion;
 
-pub use zion::instruction::{opcode, operand_type, Reg};
+pub use zion::instruction::{opcode, Reg};
 pub use zion::status::{Fault, LoadError, Status};
 pub use zion::Cpu;

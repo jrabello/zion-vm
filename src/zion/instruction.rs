@@ -1,30 +1,23 @@
 //! Instruction encoding (SPEC.md §4) and the validated form the decoder produces.
 
-/// Opcodes: the first byte of every instruction. Any other byte is illegal.
+/// Opcodes: the first byte of every instruction (SPEC.md §4.1). Each operand form has its
+/// own opcode, named after the form: `MOV_R_IND` is `mov r, [p]`. Any other byte is illegal.
 pub mod opcode {
     pub const STP: u8 = 0x00;
-    pub const ADD: u8 = 0x01;
-    pub const INC: u8 = 0x05;
-    pub const DEC: u8 = 0x06;
-    pub const JMP: u8 = 0x07;
-    pub const JNZ: u8 = 0x09;
-    pub const MOV: u8 = 0x13;
-    pub const IN: u8 = 0x17;
-    pub const OUT: u8 = 0x18;
-    pub const ADC: u8 = 0x1A;
-}
-
-/// Operand types: the second byte of every instruction except STP.
-pub mod operand_type {
-    pub const R: u8 = 0x00;
-    pub const IMM: u8 = 0x01;
-    pub const MEM: u8 = 0x02;
-    pub const R_R: u8 = 0x03;
-    pub const R_IMM: u8 = 0x04;
-    pub const R_MEM: u8 = 0x05;
-    pub const MEM_R: u8 = 0x06;
-    pub const R_IND: u8 = 0x07;
-    pub const IND_R: u8 = 0x08;
+    pub const MOV_R_R: u8 = 0x01;
+    pub const MOV_R_IMM: u8 = 0x02;
+    pub const MOV_R_IND: u8 = 0x03;
+    pub const MOV_IND_R: u8 = 0x04;
+    pub const ADD_R_R: u8 = 0x05;
+    pub const ADD_R_IMM: u8 = 0x06;
+    pub const ADC_R_R: u8 = 0x07;
+    pub const ADC_R_IMM: u8 = 0x08;
+    pub const INC: u8 = 0x09;
+    pub const DEC: u8 = 0x0A;
+    pub const JMP: u8 = 0x0B;
+    pub const JNZ: u8 = 0x0C;
+    pub const IN: u8 = 0x0D;
+    pub const OUT: u8 = 0x0E;
 }
 
 /// A general register. The discriminant is its number in an instruction.
@@ -49,21 +42,10 @@ impl Reg {
     }
 }
 
-/// A location an instruction can read and write (SPEC.md §4.3).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Place {
-    /// `R[r]`
-    Reg(Reg),
-    /// `data[addr]`
-    Mem(u8),
-    /// `data[R[r]]`: the register holds the address
-    Ind(Reg),
-}
-
-/// A value an instruction can read: a location, or a byte written in the instruction.
+/// The source of MOV, ADD and ADC: a register, or a byte written in the instruction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Operand {
-    Place(Place),
+    Reg(Reg),
     Imm(u8),
 }
 
@@ -71,13 +53,18 @@ pub enum Operand {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instruction {
     Stp,
-    Mov(Place, Operand),
+    /// `mov r, s` and `mov r, n`
+    Mov(Reg, Operand),
+    /// `mov r, [p]`: the destination, then the pointer register
+    Load(Reg, Reg),
+    /// `mov [p], r`: the pointer register, then the source
+    Store(Reg, Reg),
     Add(Reg, Operand),
     Adc(Reg, Operand),
     Inc(Reg),
     Dec(Reg),
     Jmp(u8),
     Jnz(u8),
-    In(Place),
-    Out(Place),
+    In(Reg),
+    Out(Reg),
 }

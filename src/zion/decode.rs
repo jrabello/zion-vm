@@ -2,16 +2,16 @@
 //! The checks run in exactly the order the spec lists, so the first failure wins.
 
 use zion::instruction::opcode::*;
-use zion::instruction::operand_type::*;
-use zion::instruction::{Instruction, Operand, Place, Reg};
+use zion::instruction::{Instruction, Operand, Reg};
 use zion::status::Fault;
 
 /// Size in bytes of each legal opcode, or None if the opcode is illegal (SPEC.md §4.1).
 fn size_of(opcode: u8) -> Option<usize> {
     match opcode {
         STP => Some(1),
-        ADD | ADC | MOV => Some(4),
-        INC | DEC | JMP | JNZ | IN | OUT => Some(3),
+        MOV_R_R | MOV_R_IMM | MOV_R_IND | MOV_IND_R | ADD_R_R | ADD_R_IMM | ADC_R_R
+        | ADC_R_IMM => Some(3),
+        INC | DEC | JMP | JNZ | IN | OUT => Some(2),
         _ => None,
     }
 }
@@ -31,54 +31,24 @@ pub fn decode(code: &[u8]) -> Result<(Instruction, u8), Fault> {
         return Err(Fault::CodeOutOfBounds);
     }
 
-    // checks 4 and 5: each match on the type byte runs before any register is checked,
-    // and constructor arguments are evaluated first operand first
+    // check 4: constructor arguments are evaluated left to right, so registers are
+    // checked first operand first
     let instruction = match code[..size] {
         [STP] => Instruction::Stp,
-        [MOV, type_, x, y] => match type_ {
-            R_R => Instruction::Mov(reg_place(x)?, reg_operand(y)?),
-            R_IMM => Instruction::Mov(reg_place(x)?, Operand::Imm(y)),
-            R_MEM => Instruction::Mov(reg_place(x)?, Operand::Place(Place::Mem(y))),
-            MEM_R => Instruction::Mov(Place::Mem(x), reg_operand(y)?),
-            R_IND => Instruction::Mov(reg_place(x)?, Operand::Place(Place::Ind(reg(y)?))),
-            IND_R => Instruction::Mov(Place::Ind(reg(x)?), reg_operand(y)?),
-            _ => return Err(Fault::IllegalType(MOV, type_)),
-        },
-        [op @ ADD, type_, x, y] | [op @ ADC, type_, x, y] => {
-            let (dst, src) = match type_ {
-                R_R => (reg(x)?, reg_operand(y)?),
-                R_IMM => (reg(x)?, Operand::Imm(y)),
-                R_MEM => (reg(x)?, Operand::Place(Place::Mem(y))),
-                _ => return Err(Fault::IllegalType(op, type_)),
-            };
-            if op == ADD {
-                Instruction::Add(dst, src)
-            } else {
-                Instruction::Adc(dst, src)
-            }
-        }
-        [op @ INC, type_, x] | [op @ DEC, type_, x] => match type_ {
-            R if op == INC => Instruction::Inc(reg(x)?),
-            R => Instruction::Dec(reg(x)?),
-            _ => return Err(Fault::IllegalType(op, type_)),
-        },
-        [op @ JMP, type_, target] | [op @ JNZ, type_, target] => match type_ {
-            IMM if op == JMP => Instruction::Jmp(target),
-            IMM => Instruction::Jnz(target),
-            _ => return Err(Fault::IllegalType(op, type_)),
-        },
-        [op @ IN, type_, x] | [op @ OUT, type_, x] => {
-            let place = match type_ {
-                R => reg_place(x)?,
-                MEM => Place::Mem(x),
-                _ => return Err(Fault::IllegalType(op, type_)),
-            };
-            if op == IN {
-                Instruction::In(place)
-            } else {
-                Instruction::Out(place)
-            }
-        }
+        [MOV_R_R, r, s] => Instruction::Mov(reg(r)?, Operand::Reg(reg(s)?)),
+        [MOV_R_IMM, r, n] => Instruction::Mov(reg(r)?, Operand::Imm(n)),
+        [MOV_R_IND, r, p] => Instruction::Load(reg(r)?, reg(p)?),
+        [MOV_IND_R, p, r] => Instruction::Store(reg(p)?, reg(r)?),
+        [ADD_R_R, r, s] => Instruction::Add(reg(r)?, Operand::Reg(reg(s)?)),
+        [ADD_R_IMM, r, n] => Instruction::Add(reg(r)?, Operand::Imm(n)),
+        [ADC_R_R, r, s] => Instruction::Adc(reg(r)?, Operand::Reg(reg(s)?)),
+        [ADC_R_IMM, r, n] => Instruction::Adc(reg(r)?, Operand::Imm(n)),
+        [INC, r] => Instruction::Inc(reg(r)?),
+        [DEC, r] => Instruction::Dec(reg(r)?),
+        [JMP, n] => Instruction::Jmp(n),
+        [JNZ, n] => Instruction::Jnz(n),
+        [IN, r] => Instruction::In(reg(r)?),
+        [OUT, r] => Instruction::Out(reg(r)?),
         // size_of and these patterns list the same opcodes, so this arm never runs;
         // it keeps decode total instead of panicking if the two ever disagree
         _ => return Err(Fault::IllegalOpcode(opcode)),
@@ -88,12 +58,4 @@ pub fn decode(code: &[u8]) -> Result<(Instruction, u8), Fault> {
 
 fn reg(byte: u8) -> Result<Reg, Fault> {
     Reg::from_byte(byte).ok_or(Fault::IllegalRegister(byte))
-}
-
-fn reg_place(byte: u8) -> Result<Place, Fault> {
-    reg(byte).map(Place::Reg)
-}
-
-fn reg_operand(byte: u8) -> Result<Operand, Fault> {
-    reg_place(byte).map(Operand::Place)
 }
